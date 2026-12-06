@@ -1,0 +1,7 @@
+# Linux crontab for a server whose clock is Asia/Kolkata.
+# Install with: crontab -e
+# If the server clock is UTC, use "30 3" and "30 13" instead of "0 9" and "0 19".
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 9 * * * cd /opt/opportunity-bot && .venv/bin/python -m app.cli --slot morning >> /var/log/opportunity-bot.log 2>&1
+0 19 * * * cd /opt/opportunity-bot && .venv/bin/python -m app.cli --slot evening >> /var/log/opportunity-bot.log 2>&1
