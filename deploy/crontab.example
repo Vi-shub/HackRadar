@@ -1,7 +1,8 @@
-# Linux crontab for a server whose clock is Asia/Kolkata.
-# Install with: crontab -e
-# If the server clock is UTC, use "30 3" and "30 13" instead of "0 9" and "0 19".
+# 09:00, 15:00 and 21:00 India time, even when the server clock is UTC.
+# Install with: crontab deploy/crontab.example
+CRON_TZ=Asia/Kolkata
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 9 * * * cd /opt/opportunity-bot && .venv/bin/python -m app.cli --slot morning >> /var/log/opportunity-bot.log 2>&1
-0 19 * * * cd /opt/opportunity-bot && .venv/bin/python -m app.cli --slot evening >> /var/log/opportunity-bot.log 2>&1
+0 9 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot morning >> output/send.log 2>&1
+0 15 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot afternoon >> output/send.log 2>&1
+0 21 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot night >> output/send.log 2>&1

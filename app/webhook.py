@@ -27,7 +27,7 @@ async def inbound_whatsapp(
     x_twilio_signature: str | None = Header(default=None),
 ) -> Response:
     settings = get_settings()
-    if not settings.twilio_auth_token or not settings.supabase_url or not settings.supabase_service_role_key:
+    if not settings.twilio_auth_token or not settings.supabase_url or not settings.supabase_key():
         raise HTTPException(status_code=500, detail="Webhook is not configured")
     if not x_twilio_signature:
         raise HTTPException(status_code=403, detail="Missing Twilio signature")

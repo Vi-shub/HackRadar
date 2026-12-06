@@ -18,7 +18,7 @@ def utc_now_iso() -> str:
 
 class OpportunityStore:
     def __init__(self, settings: Settings):
-        self.client: Client = create_client(settings.supabase_url, settings.supabase_service_role_key)
+        self.client: Client = create_client(settings.supabase_url, settings.supabase_key())
 
     def save_verified(self, opportunities: Iterable[VerifiedOpportunity]) -> int:
         rows = []

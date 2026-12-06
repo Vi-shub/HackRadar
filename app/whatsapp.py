@@ -1,16 +1,5 @@
 from __future__ import annotations
 
-import json
-import logging
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
-from twilio.rest import Client
-
-from app.config import Settings
-
-logger = logging.getLogger(__name__)
-
 
 def format_opportunity(item: dict, index: int) -> str:
     deadline = item.get("deadline") or ("Rolling" if item.get("rolling_applications") else "Not stated")
@@ -54,32 +43,3 @@ def split_digest(items: list[dict], max_chars: int) -> list[str]:
     if current:
         chunks.append("\n\n".join(current))
     return chunks
-
-
-class WhatsAppSender:
-    def __init__(self, settings: Settings):
-        settings.require_twilio()
-        self.settings = settings
-        self.client = Client(settings.twilio_account_sid, settings.twilio_auth_token)
-
-    def send_digest(self, slot: str, items: list[dict]) -> list[str]:
-        chunks = split_digest(items, self.settings.template_variable_max_chars)
-        today = datetime.now(ZoneInfo(self.settings.timezone)).strftime("%d %b %Y")
-        message_sids: list[str] = []
-
-        for part, chunk in enumerate(chunks, start=1):
-            slot_label = f"{today} {slot} ({part}/{len(chunks)})"
-            variables = {
-                "1": slot_label,
-                "2": f"{len(items)} new matches",
-                "3": chunk,
-            }
-            message = self.client.messages.create(
-                from_=self.settings.twilio_whatsapp_from,
-                to=self.settings.twilio_whatsapp_to,
-                content_sid=self.settings.twilio_content_sid,
-                content_variables=json.dumps(variables, ensure_ascii=False),
-            )
-            message_sids.append(message.sid)
-            logger.info("Sent WhatsApp template part %s/%s; Twilio SID=%s", part, len(chunks), message.sid)
-        return message_sids

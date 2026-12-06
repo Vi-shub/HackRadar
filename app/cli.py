@@ -7,15 +7,23 @@ from zoneinfo import ZoneInfo
 
 from app.config import get_settings
 from app.db import OpportunityStore
+from app.mailer import EmailSender
 from app.search import TavilySearch
 from app.verify import OpportunityVerifier, canonicalize_url
-from app.whatsapp import WhatsAppSender, split_digest
+from app.whatsapp import split_digest
 
 
 def determine_slot(requested: str, timezone_name: str, now: datetime | None = None) -> tuple[str, str]:
     moment = now or datetime.now(ZoneInfo(timezone_name))
     if requested == "auto":
-        slot = "morning" if moment.hour < 14 else "evening"
+        if moment.hour < 12:
+            slot = "morning"
+        elif moment.hour < 18:
+            slot = "afternoon"
+        else:
+            slot = "night"
+    elif requested == "evening":
+        slot = "night"
     else:
         slot = requested
     return slot, f"{moment.date().isoformat()}:{slot}"
@@ -23,20 +31,18 @@ def determine_slot(requested: str, timezone_name: str, now: datetime | None = No
 
 def report_config(settings) -> int:
     discovery = settings.missing_discovery()
-    twilio = settings.missing_twilio()
+    mail = settings.missing_mail()
     logger = logging.getLogger("opportunity_bot")
     logger.info("DRY_RUN=%s timezone=%s model=%s", settings.dry_run, settings.timezone, settings.gemini_model)
     if discovery:
         logger.error("Discovery is not ready. Missing: %s", ", ".join(discovery))
     else:
         logger.info("Discovery configuration is present")
-    if twilio:
-        logger.error("WhatsApp send is not ready. Missing: %s", ", ".join(twilio))
+    if mail:
+        logger.error("Gmail send is not ready. Missing: %s", ", ".join(mail))
     else:
-        logger.info("Twilio configuration is present")
-    if not settings.public_webhook_url:
-        logger.warning("PUBLIC_WEBHOOK_URL is empty. WhatsApp STOP replies wait until the webhook is on the Linux server.")
-    return 1 if discovery or twilio else 0
+        logger.info("Gmail configuration is present")
+    return 1 if discovery or mail else 0
 
 
 def configure_logging(level: str) -> None:
@@ -48,7 +54,7 @@ def configure_logging(level: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Discover and WhatsApp verified developer opportunities")
-    parser.add_argument("--slot", choices=["morning", "evening", "auto"], default=None)
+    parser.add_argument("--slot", choices=["morning", "afternoon", "night", "evening", "auto"], default=None)
     parser.add_argument("--force", action="store_true", help="Ignore an existing completed run key (use carefully)")
     parser.add_argument("--check", action="store_true", help="Report which accounts are configured, then exit")
     parser.add_argument("--subscribe", action="store_true", help="Record opt-in for TWILIO_WHATSAPP_TO, then exit")
@@ -89,15 +95,14 @@ def main() -> int:
             logger.info("Digest preview part %d/%d:\n%s", index, len(preview_chunks), chunk)
 
         if settings.dry_run:
-            logger.warning("DRY_RUN=true: no WhatsApp message sent and no opportunities marked as delivered")
+            logger.warning("DRY_RUN=true: no email sent and no opportunities marked as delivered")
+            return 0
+        if not unsent:
+            logger.info("No new opportunities. No email sent.")
+            store.complete_run(run_key, 0, [])
             return 0
 
-        if not store.is_subscriber_opted_in(settings.twilio_whatsapp_to):
-            raise RuntimeError(
-                "Recipient is not opted in. Run `python -m app.cli --subscribe` after you agree to the messages, "
-                "or reply START on WhatsApp once the webhook is live."
-            )
-        sender = WhatsAppSender(settings)
+        sender = EmailSender(settings)
         sids = sender.send_digest(slot, unsent)
         store.mark_sent([item["id"] for item in unsent])
         store.complete_run(run_key, len(unsent), sids)

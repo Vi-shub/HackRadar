@@ -1,4 +1,4 @@
-.PHONY: install test morning evening
+.PHONY: install test morning afternoon night
 
 install:
 	python -m pip install -r requirements.txt
@@ -9,5 +9,8 @@ test:
 morning:
 	python -m app.cli --slot morning
 
-evening:
-	python -m app.cli --slot evening
+afternoon:
+	python -m app.cli --slot afternoon
+
+night:
+	python -m app.cli --slot night

@@ -11,7 +11,8 @@ def _blank(value: str) -> bool:
     text = (value or "").strip().lower()
     if not text:
         return True
-    return any(marker in text for marker in ("replace-me", "your-project", "xxxxxxxx", "example.com"))
+    markers = ("replace-me", "your-project", "xxxxxxxx", "example.com", "sb_publishable_")
+    return any(marker in text for marker in markers)
 
 
 def normalize_whatsapp_address(value: str) -> str:
@@ -45,7 +46,12 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
 
     supabase_url: str = ""
+    supabase_secret_key: str = ""
     supabase_service_role_key: str = ""
+
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+    mail_to: str = ""
 
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
@@ -74,27 +80,37 @@ class Settings(BaseSettings):
             "TAVILY_API_KEY": self.tavily_api_key,
             "GEMINI_API_KEY": self.gemini_api_key,
             "SUPABASE_URL": self.supabase_url,
-            "SUPABASE_SERVICE_ROLE_KEY": self.supabase_service_role_key,
+            "SUPABASE_SECRET_KEY": self.supabase_key(),
         }.items() if _blank(value)]
 
-    def missing_twilio(self) -> list[str]:
-        return [name for name, value in {
-            "TWILIO_ACCOUNT_SID": self.twilio_account_sid,
-            "TWILIO_AUTH_TOKEN": self.twilio_auth_token,
-            "TWILIO_WHATSAPP_FROM": self.twilio_whatsapp_from,
-            "TWILIO_WHATSAPP_TO": self.twilio_whatsapp_to,
-            "TWILIO_CONTENT_SID": self.twilio_content_sid,
-        }.items() if _blank(value)]
+    def missing_mail(self) -> list[str]:
+        missing = []
+        if _blank(self.gmail_address) or "@" not in self.gmail_address:
+            missing.append("GMAIL_ADDRESS")
+        if _blank(self.gmail_password()):
+            missing.append("GMAIL_APP_PASSWORD")
+        if self.mail_to and "@" not in self.mail_to:
+            missing.append("MAIL_TO")
+        return missing
+
+    def gmail_password(self) -> str:
+        return re.sub(r"\s+", "", self.gmail_app_password or "")
 
     def require_discovery(self) -> None:
         missing = self.missing_discovery()
         if missing:
             raise RuntimeError("Missing required discovery configuration: " + ", ".join(missing))
 
-    def require_twilio(self) -> None:
-        missing = self.missing_twilio()
+    def require_mail(self) -> None:
+        missing = self.missing_mail()
         if missing:
-            raise RuntimeError("Missing Twilio configuration: " + ", ".join(missing))
+            raise RuntimeError("Missing Gmail configuration: " + ", ".join(missing))
+
+    def supabase_key(self) -> str:
+        """Secret key (sb_secret_...) or the older service_role key."""
+        if not _blank(self.supabase_secret_key):
+            return self.supabase_secret_key.strip()
+        return self.supabase_service_role_key.strip()
 
     def require_recipient(self) -> None:
         if not self.twilio_whatsapp_to.startswith("whatsapp:+"):

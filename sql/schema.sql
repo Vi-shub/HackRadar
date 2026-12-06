@@ -1,6 +1,6 @@
 -- Run this in Supabase SQL Editor.
 -- Keep RLS enabled and do not add anon/authenticated policies for these tables.
--- The Python backend uses the service-role key from a trusted server-side environment only.
+-- The Python backend uses the Supabase secret key from a trusted server-side environment only.
 
 create extension if not exists pgcrypto;
 
@@ -74,5 +74,9 @@ alter table public.opportunities enable row level security;
 alter table public.notification_runs enable row level security;
 alter table public.subscribers enable row level security;
 
--- No anon/authenticated policies are created. The backend service-role key bypasses RLS;
+grant select, insert, update, delete on public.opportunities to service_role;
+grant select, insert, update, delete on public.notification_runs to service_role;
+grant select, insert, update, delete on public.subscribers to service_role;
+
+-- No anon/authenticated policies are created. The backend secret key bypasses RLS;
 -- never expose that key in a browser, mobile app, or public repository.

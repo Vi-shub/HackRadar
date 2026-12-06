@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 OpportunityCategory = Literal[
@@ -38,6 +38,17 @@ class EvidenceExtraction(BaseModel):
     application_url: str | None = None
     evidence: dict[str, str] = Field(default_factory=dict)
     fit_score: int = Field(default=50, ge=0, le=100)
+
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def _drop_empty_quotes(cls, value: object) -> dict[str, str]:
+        if not isinstance(value, dict):
+            return {}
+        return {
+            str(key): item
+            for key, item in value.items()
+            if isinstance(item, str) and item.strip()
+        }
     fit_tags: list[str] = Field(default_factory=list)
 
 

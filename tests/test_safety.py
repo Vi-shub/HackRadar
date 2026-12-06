@@ -4,8 +4,22 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.cli import determine_slot
-from app.config import normalize_whatsapp_address
+from app.config import Settings, normalize_whatsapp_address
 from app.verify import _assert_public_https, parse_model_json
+
+
+def test_supabase_secret_key_replaces_the_old_service_role_name():
+    current = Settings(_env_file=None, supabase_secret_key="sb_secret_real", supabase_service_role_key="eyJlegacy")
+    legacy = Settings(_env_file=None, supabase_secret_key="", supabase_service_role_key="eyJlegacy")
+    publishable = Settings(_env_file=None, supabase_secret_key="sb_publishable_real")
+    assert current.supabase_key() == "sb_secret_real"
+    assert legacy.supabase_key() == "eyJlegacy"
+    assert "SUPABASE_SECRET_KEY" in publishable.missing_discovery()
+
+
+def test_gmail_app_password_ignores_spaces():
+    settings = Settings(_env_file=None, gmail_app_password="abcd efgh ijkl mnop")
+    assert settings.gmail_password() == "abcdefghijklmnop"
 
 
 def test_indian_mobile_becomes_whatsapp_e164():
@@ -15,11 +29,14 @@ def test_indian_mobile_becomes_whatsapp_e164():
 
 
 def test_auto_slot_follows_india_clock():
-    morning = datetime(2026, 12, 7, 9, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
-    evening = datetime(2026, 12, 7, 19, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    zone = ZoneInfo("Asia/Kolkata")
+    morning = datetime(2026, 12, 7, 9, 0, tzinfo=zone)
+    afternoon = datetime(2026, 12, 7, 15, 0, tzinfo=zone)
+    night = datetime(2026, 12, 7, 21, 0, tzinfo=zone)
     assert determine_slot("auto", "Asia/Kolkata", morning) == ("morning", "2026-12-07:morning")
-    assert determine_slot("auto", "Asia/Kolkata", evening) == ("evening", "2026-12-07:evening")
-    assert determine_slot("evening", "Asia/Kolkata", morning) == ("evening", "2026-12-07:evening")
+    assert determine_slot("auto", "Asia/Kolkata", afternoon) == ("afternoon", "2026-12-07:afternoon")
+    assert determine_slot("auto", "Asia/Kolkata", night) == ("night", "2026-12-07:night")
+    assert determine_slot("evening", "Asia/Kolkata", morning) == ("night", "2026-12-07:night")
 
 
 def test_gemini_json_accepts_a_fenced_object():
