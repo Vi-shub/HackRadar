@@ -62,7 +62,7 @@ class TavilySearch:
                     "query": query,
                     "topic": "general",
                     "search_depth": self.settings.tavily_search_depth,
-                    "max_results": self.settings.tavily_max_results_per_query,
+                        "max_results": max(self.settings.tavily_max_results_per_query, 8),
                     "include_raw_content": False,
                     "include_answer": False,
                 }

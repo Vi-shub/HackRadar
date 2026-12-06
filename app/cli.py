@@ -97,8 +97,12 @@ def main() -> int:
         if settings.dry_run:
             logger.warning("DRY_RUN=true: no email sent and no opportunities marked as delivered")
             return 0
-        if not unsent:
-            logger.info("No new opportunities. No email sent.")
+        if len(unsent) < settings.digest_max_items:
+            logger.info(
+                "Saved opportunities so far: %d. Waiting for %d before sending.",
+                len(unsent),
+                settings.digest_max_items,
+            )
             store.complete_run(run_key, 0, [])
             return 0
 
@@ -125,34 +129,38 @@ def _discover(settings, logger) -> list:
         searcher.close()
 
     results.sort(key=lambda item: float(item.get("score") or 0), reverse=True)
-    per_category: dict[str, int] = {}
     seen_urls: set[str] = set()
-    candidates = []
+    by_category: dict[str, list[dict]] = {}
     for result in results:
         canonical = canonicalize_url(result["url"])
-        category = result["category"]
         if canonical in seen_urls:
             continue
         seen_urls.add(canonical)
-        if per_category.get(category, 0) >= settings.max_verify_per_category:
-            continue
-        per_category[category] = per_category.get(category, 0) + 1
-        candidates.append(result)
+        by_category.setdefault(result["category"], []).append(result)
+
+    # Spread pages across categories, then keep going until 10 are verified.
+    ordered: list[dict] = []
+    category_names = list(by_category)
+    while any(by_category.values()):
+        for name in category_names:
+            bucket = by_category.get(name) or []
+            if bucket:
+                ordered.append(bucket.pop(0))
 
     verifier = OpportunityVerifier(settings)
     verified = []
-    for result in candidates:
+    seen_verified: set[str] = set()
+    page_budget = 40
+    for result in ordered[:page_budget]:
+        if len(verified) >= settings.digest_max_items:
+            break
         item = verifier.verify_result(result)
-        if item:
-            verified.append(item)
-            logger.info("Verified: %s (%s)", item.title, item.category)
-
-    unique_verified = {}
-    for item in verified:
-        existing = unique_verified.get(item.canonical_url)
-        if existing is None or item.fit_score > existing.fit_score:
-            unique_verified[item.canonical_url] = item
-    return list(unique_verified.values())
+        if not item or item.canonical_url in seen_verified:
+            continue
+        seen_verified.add(item.canonical_url)
+        verified.append(item)
+        logger.info("Verified %d/%d: %s (%s)", len(verified), settings.digest_max_items, item.title, item.category)
+    return verified
 
 
 if __name__ == "__main__":

@@ -38,6 +38,21 @@ class EvidenceExtraction(BaseModel):
     application_url: str | None = None
     evidence: dict[str, str] = Field(default_factory=dict)
     fit_score: int = Field(default=50, ge=0, le=100)
+    fit_tags: list[str] = Field(default_factory=list)
+
+    @field_validator("title", "summary", "event_location", mode="before")
+    @classmethod
+    def _blank_text(cls, value: object) -> str:
+        if value is None:
+            return ""
+        return str(value)
+
+    @field_validator("organizer", mode="before")
+    @classmethod
+    def _blank_organizer(cls, value: object) -> str:
+        if value is None or not str(value).strip():
+            return "Unknown"
+        return str(value)
 
     @field_validator("evidence", mode="before")
     @classmethod
@@ -49,7 +64,6 @@ class EvidenceExtraction(BaseModel):
             for key, item in value.items()
             if isinstance(item, str) and item.strip()
         }
-    fit_tags: list[str] = Field(default_factory=list)
 
 
 class VerifiedOpportunity(BaseModel):

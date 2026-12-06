@@ -2,7 +2,7 @@
 
 A daily email digest of paid opportunities for a working professional in India, or for worldwide remote work. It searches seven categories, opens the source page, and keeps a result only when the page itself supports the claim. The message is sent from your own Gmail account. There is no Twilio or WhatsApp fee.
 
-Run it once on this PC. When that looks right, run it on the Linux server at 09:00, 15:00, and 21:00 IST. There is no Google Cloud hosting. An empty search does not send an email.
+Run it once on this PC. When that looks right, run it on the Linux server at 09:00, 15:00, and 21:00 IST. There is no Google Cloud hosting. An email goes out only when 10 new opportunities are ready. A shorter list stays saved for the next run.
 
 ## Accounts
 

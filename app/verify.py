@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 
 TRACKING_PARAMS = {"fbclid", "gclid", "mc_cid", "mc_eid", "ref", "source", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
 ACCEPTED_PAYOUT_KINDS = {"cash_prize", "stipend", "bounty", "contract", "grant", "paid_internship", "salary", "other_paid"}
+STUDENT_ONLY = re.compile(
+    r"students only|only students|undergraduate only|college students only|campus only|teens only|school students only",
+    re.IGNORECASE,
+)
 
 
 def canonicalize_url(url: str) -> str:
@@ -236,15 +240,18 @@ PAGE TEXT:
             logger.info("Could not verify %s: %s", source_url, exc)
             return None
 
-        required_evidence = ("application_open", "professionals_eligible", "location_eligibility", "payout")
-        if not self._evidence_is_verbatim(extracted.evidence, page_text, required_evidence):
+        required_evidence = ["application_open", "location_eligibility", "payout"]
+        if extracted.professionals_eligible == "yes":
+            required_evidence.append("professionals_eligible")
+        if not self._evidence_is_verbatim(extracted.evidence, page_text, tuple(required_evidence)):
             logger.info("Rejected %s: missing/non-verbatim verification evidence", source_url)
             return None
         if extracted.deadline and not self._evidence_is_verbatim(extracted.evidence, page_text, ("deadline",)):
             return None
         if not extracted.is_opportunity or not extracted.application_open:
             return None
-        if extracted.professionals_eligible != "yes":
+        if extracted.professionals_eligible == "no" or STUDENT_ONLY.search(page_text):
+            logger.info("Rejected %s: student-only or professionals excluded", source_url)
             return None
         event_location = extracted.event_location.strip()
         location_text = event_location.casefold()
