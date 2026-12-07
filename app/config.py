@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     tavily_api_key: str = ""
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.1-flash-lite,gemini-2.5-flash-lite"
 
     supabase_url: str = ""
     supabase_secret_key: str = ""
@@ -92,6 +93,15 @@ class Settings(BaseSettings):
         if self.mail_to and "@" not in self.mail_to:
             missing.append("MAIL_TO")
         return missing
+
+    def gemini_models(self) -> list[str]:
+        """Primary model, then other free models on the same API key."""
+        names: list[str] = []
+        for part in [self.gemini_model, *(self.gemini_fallback_models or "").split(",")]:
+            name = part.strip()
+            if name and name not in names:
+                names.append(name)
+        return names or ["gemini-3.5-flash-lite"]
 
     def gmail_password(self) -> str:
         return re.sub(r"\s+", "", self.gmail_app_password or "")

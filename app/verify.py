@@ -39,6 +39,16 @@ def normalize_text(value: str) -> str:
     return re.sub(r"\s+", " ", value or "").strip().casefold()
 
 
+def _retryable_gemini(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(token in message for token in ("429", "resource_exhausted", "503", "unavailable", "timeout"))
+
+
+def _model_missing(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(token in message for token in ("404", "not_found", "not found", "is not supported", "was not found"))
+
+
 def parse_model_json(content: str) -> dict:
     text = (content or "").strip()
     if text.startswith("```"):
@@ -123,8 +133,13 @@ def extract_page(url: str) -> tuple[str, list[str], str]:
 class OpportunityVerifier:
     def __init__(self, settings: Settings):
         self.settings = settings
-        self.client = genai.Client(api_key=settings.gemini_api_key)
+        self.client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=45_000),
+        )
         self._last_call = 0.0
+        self._model_order = settings.gemini_models()
+        logger.info("Gemini models: %s", ", ".join(self._model_order))
 
     def _extract(self, category: str, page_url: str, page_text: str) -> EvidenceExtraction:
         today = datetime.now(ZoneInfo(self.settings.timezone)).date().isoformat()
@@ -191,27 +206,40 @@ PAGE TEXT:
             response_mime_type="application/json",
         )
         last_error: Exception | None = None
-        for attempt in range(3):
-            self._pace()
-            self._last_call = time.monotonic()
-            try:
-                response = self.client.models.generate_content(
-                    model=self.settings.gemini_model,
-                    contents=user_prompt,
-                    config=config,
-                )
-                text = (response.text or "").strip()
-                if text:
-                    return text
-                last_error = RuntimeError("Gemini returned an empty response")
-            except Exception as exc:
-                last_error = exc
-                message = str(exc).lower()
-                retryable = any(token in message for token in ("429", "resource_exhausted", "503", "unavailable"))
-                if not retryable:
+        for attempt in range(2):
+            for model in list(self._model_order):
+                self._pace()
+                self._last_call = time.monotonic()
+                try:
+                    response = self.client.models.generate_content(
+                        model=model,
+                        contents=user_prompt,
+                        config=config,
+                    )
+                    text = (response.text or "").strip()
+                    if text:
+                        self._prefer_model(model)
+                        return text
+                    last_error = RuntimeError(f"{model} returned an empty response")
+                except Exception as exc:
+                    last_error = exc
+                    if _model_missing(exc):
+                        logger.warning("Gemini model %s is not available; trying the next model", model)
+                        self._model_order = [name for name in self._model_order if name != model]
+                        continue
+                    if _retryable_gemini(exc):
+                        logger.warning("Gemini model %s is busy; trying the next model", model)
+                        continue
                     raise
-            time.sleep(15 * (attempt + 1))
+            if attempt == 0 and self._model_order:
+                time.sleep(8)
         raise last_error or RuntimeError("Gemini request failed")
+
+    def _prefer_model(self, model: str) -> None:
+        if not self._model_order or self._model_order[0] == model:
+            return
+        logger.info("Using Gemini fallback %s for the rest of this run", model)
+        self._model_order = [model, *[name for name in self._model_order if name != model]]
 
     @staticmethod
     def _evidence_is_verbatim(evidence: dict[str, str], page_text: str, required: tuple[str, ...]) -> bool:

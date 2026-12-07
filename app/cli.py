@@ -10,7 +10,7 @@ from app.db import OpportunityStore
 from app.mailer import EmailSender
 from app.search import TavilySearch
 from app.verify import OpportunityVerifier, canonicalize_url
-from app.whatsapp import split_digest
+from app.whatsapp import fill_digest, split_digest
 
 
 def determine_slot(requested: str, timezone_name: str, now: datetime | None = None) -> tuple[str, str]:
@@ -33,7 +33,12 @@ def report_config(settings) -> int:
     discovery = settings.missing_discovery()
     mail = settings.missing_mail()
     logger = logging.getLogger("opportunity_bot")
-    logger.info("DRY_RUN=%s timezone=%s model=%s", settings.dry_run, settings.timezone, settings.gemini_model)
+    logger.info(
+        "DRY_RUN=%s timezone=%s models=%s",
+        settings.dry_run,
+        settings.timezone,
+        ", ".join(settings.gemini_models()),
+    )
     if discovery:
         logger.error("Discovery is not ready. Missing: %s", ", ".join(discovery))
     else:
@@ -89,27 +94,31 @@ def main() -> int:
         logger.info("Verified %d candidates; inserted %d new rows", len(verified), inserted)
 
         unsent = store.list_unsent(settings.digest_max_items)
-        logger.info("Digest contains %d unsent opportunity/opportunities", len(unsent))
-        preview_chunks = split_digest(unsent, settings.template_variable_max_chars)
+        previous = store.list_sent(settings.digest_max_items) if len(unsent) < settings.digest_max_items else []
+        digest = fill_digest(unsent, previous, settings.digest_max_items)
+        new_count = sum(1 for item in digest if not item.get("repeat"))
+        logger.info(
+            "Digest contains %d opportunities (%d new, %d sent before)",
+            len(digest),
+            new_count,
+            len(digest) - new_count,
+        )
+        preview_chunks = split_digest(digest, settings.template_variable_max_chars)
         for index, chunk in enumerate(preview_chunks, start=1):
             logger.info("Digest preview part %d/%d:\n%s", index, len(preview_chunks), chunk)
 
         if settings.dry_run:
             logger.warning("DRY_RUN=true: no email sent and no opportunities marked as delivered")
             return 0
-        if len(unsent) < settings.digest_max_items:
-            logger.info(
-                "Saved opportunities so far: %d. Waiting for %d before sending.",
-                len(unsent),
-                settings.digest_max_items,
-            )
+        if not digest:
+            logger.info("No saved opportunities. No email sent.")
             store.complete_run(run_key, 0, [])
             return 0
 
         sender = EmailSender(settings)
-        sids = sender.send_digest(slot, unsent)
-        store.mark_sent([item["id"] for item in unsent])
-        store.complete_run(run_key, len(unsent), sids)
+        sids = sender.send_digest(slot, digest)
+        store.mark_sent([item["id"] for item in digest if not item.get("repeat")])
+        store.complete_run(run_key, len(digest), sids)
         return 0
     except Exception as exc:
         logger.exception("Digest run failed")

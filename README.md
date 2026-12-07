@@ -2,7 +2,7 @@
 
 A daily email digest of paid opportunities for a working professional in India, or for worldwide remote work. It searches seven categories, opens the source page, and keeps a result only when the page itself supports the claim. The message is sent from your own Gmail account. There is no Twilio or WhatsApp fee.
 
-Run it once on this PC. When that looks right, run it on the Linux server at 09:00, 15:00, and 21:00 IST. There is no Google Cloud hosting. An email goes out only when 10 new opportunities are ready. A shorter list stays saved for the next run.
+Run it once on this PC. When that looks right, run it on the Linux server at 09:00, 15:00, and 21:00 IST. There is no Google Cloud hosting. Each run adds new opportunities to a queue and tries to send 10. If there are fewer than 10 new ones, earlier ones are included so the email is not empty. A line marked "Sent before" was already mailed. Nothing is sent only when the queue has never saved an opportunity.
 
 ## Accounts
 
@@ -15,7 +15,7 @@ Create these four. Put the keys in `.env`. Do not paste them into chat.
 | [Supabase](https://supabase.com/) | Project URL and the **secret** key (`sb_secret_...`) | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 | Gmail | Your address and a Google App Password | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` |
 
-The Gemini key is from AI Studio. A Gemini chat subscription does not provide it. Leave the model as `gemini-3.5-flash-lite`. That free-tier model has room for two digests a day. Full Flash often does not: one digest can call it 14 times.
+The Gemini key is from AI Studio. A Gemini chat subscription does not provide it. The first model is `gemini-3.5-flash-lite`. If Google returns "service unavailable" for that model, the same key tries `gemini-3.1-flash-lite` and then `gemini-2.5-flash-lite`. No second Google account is required. Full Flash often does not fit a digest: one run can call the model many times.
 
 Gmail can wait until after the first dry run. A dry run never sends mail. Two emails a day is inside the free Gmail limit.
 

@@ -17,6 +17,19 @@ def test_supabase_secret_key_replaces_the_old_service_role_name():
     assert "SUPABASE_SECRET_KEY" in publishable.missing_discovery()
 
 
+def test_gemini_fallback_models_follow_the_primary():
+    settings = Settings(
+        _env_file=None,
+        gemini_model="gemini-3.5-flash-lite",
+        gemini_fallback_models="gemini-3.1-flash-lite, gemini-3.5-flash-lite, gemini-2.5-flash-lite",
+    )
+    assert settings.gemini_models() == [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite",
+    ]
+
+
 def test_gmail_app_password_ignores_spaces():
     settings = Settings(_env_file=None, gmail_app_password="abcd efgh ijkl mnop")
     assert settings.gmail_password() == "abcdefghijklmnop"

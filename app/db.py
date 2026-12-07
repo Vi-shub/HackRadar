@@ -45,6 +45,17 @@ class OpportunityStore:
         )
         return response.data or []
 
+    def list_sent(self, limit: int) -> list[dict]:
+        response = (
+            self.client.table("opportunities")
+            .select("*")
+            .not_.is_("sent_at", "null")
+            .order("sent_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return response.data or []
+
     def mark_sent(self, opportunity_ids: list[str]) -> None:
         if not opportunity_ids:
             return
