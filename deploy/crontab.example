@@ -1,8 +1,9 @@
-# 09:00, 15:00 and 21:00 India time, even when the server clock is UTC.
-# Install with: crontab deploy/crontab.example
-CRON_TZ=Asia/Kolkata
+# Ubuntu cron uses the server clock and ignores CRON_TZ.
+# These hours are UTC: 03:30, 09:30, and 15:30 UTC are 09:00, 15:00, and 21:00 IST.
+# TZ makes the log timestamps and message date use India time.
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-0 9 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot morning >> output/send.log 2>&1
-0 15 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot afternoon >> output/send.log 2>&1
-0 21 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot night >> output/send.log 2>&1
+TZ=Asia/Kolkata
+30 3 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot morning >> output/send.log 2>&1
+30 9 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot afternoon >> output/send.log 2>&1
+30 15 * * * cd /opt/hackradar && mkdir -p output && .venv/bin/python -m app.cli --slot night >> output/send.log 2>&1

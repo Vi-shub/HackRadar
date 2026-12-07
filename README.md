@@ -89,7 +89,7 @@ crontab deploy/crontab.example
 crontab -l
 ```
 
-`crontab -l` should show 09:00, 15:00, and 21:00 with `CRON_TZ=Asia/Kolkata`. The server clock can stay on UTC. Each run needs outbound HTTPS and writes to `/opt/hackradar/output/send.log`.
+`crontab -l` should show `30 3`, `30 9`, and `30 15`. Those are UTC and equal 09:00, 15:00, and 21:00 IST. Ubuntu cron ignores `CRON_TZ` and follows the server clock, which is UTC. Each run needs outbound HTTPS and writes to `/opt/hackradar/output/send.log`.
 
 To stop the emails, set `DRY_RUN=true` or run `crontab -r`.
 
